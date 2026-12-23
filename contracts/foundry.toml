@@ -1,0 +1,15 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+libs = []
+solc_version = "0.8.24"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+
+[fuzz]
+runs = 256
+
+[rpc_endpoints]
+bnb_smart_chain_testnet = { endpoint = "https://bsc-testnet-rpc.publicnode.com", retries = 8, retry_backoff = 500 }
