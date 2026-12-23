@@ -1,0 +1,35 @@
+{
+  "names": {
+    "0xc8d58dD63A6d799D87c3c181ff9f912688802Cf5": "Corrin Devices",
+    "0xF151FDD7eA520f682B5b3e472b6e9cA6BEf5A1da": "Halden Paper Supply",
+    "0xd01A78F2f35e6025aD2Dee4c0025e930aB58Ce12": "City of Marlow",
+    "0xF41d4b4647247cF938594A0Fb25eab961034fa87": "Tarn County Schools",
+    "0xEf4d7DE41170aF7c281Ff6fE9899e8a9447D8876": "Port Elsin Transit",
+    "0x9F1D7c4aaCdfb4c49d4C48aDB80850804Efe2795": "Ashby Fire District",
+    "0x9dd5eaB680213cFeF70B9f46Eb98C09CD4019F92": "Quill Freight",
+    "0x75b76903ccC5C9470BF409f21583d78484E14508": "Westbrook Library District",
+    "0xbEf1A93B6BFc233c3926E29e6854643A3633210b": "Holt River Water Authority",
+    "0x6e4A71Ac7EDb568fa293391Fe8Dab2dc9edb45FF": "Dunmore County Clerk",
+    "0xEAe2C204b440FBf24db7F757Ab7f82A23a9959a1": "Marlow Inspector’s Office",
+    "0xFcecaed87805A3da2564e75973dfbE3000BbA100": "Practice supplier 1",
+    "0xb9BBA2854942e18F35B2c519D939004544B43b38": "Practice buyer A",
+    "0xCbF6FDA4896F9a51135181d3Ecd374F402761360": "Practice buyer B",
+    "0x49d6DFbc5963F02915d89105b00f211D3eDDCF66": "Practice supplier 2",
+    "0x349f696A1Ba9e83cd6e07581eB86ddfD215E1b48": "Practice buyer A",
+    "0x2777e85898c8ADF353E0C82Ec83d0F1669c671f9": "Practice buyer B",
+    "0x917d35addacC6D65112d3Ef8766f195460B70de2": "Practice supplier 3",
+    "0xA7CFe5Af7DC8063A9221eB0028Be54B540b3bBEB": "Practice buyer A",
+    "0x0C0Da96784BEBaDaE22476e3E0c7edaB5Ed81478": "Practice buyer B",
+    "0x57c34A3EdD1a6fbACB77d80939c8B7528b182689": "Practice supplier 4",
+    "0xf86FA375d27297f0900dbA9A549c223462f3dBA8": "Practice buyer A",
+    "0xDD470F668ec4640b1Dc179535557c62FE2d1F2E6": "Practice buyer B",
+    "0x5188B48980ef9CE74Be2e0f266dC2e41F4A3F9f9": "Assize browser test",
+    "0x1E564908E36a6405658E751d7F74bc36e1D1Dcbe": "Assize browser test"
+  },
+  "practiceSuppliers": [
+    "0xFcecaed87805A3da2564e75973dfbE3000BbA100",
+    "0x49d6DFbc5963F02915d89105b00f211D3eDDCF66",
+    "0x917d35addacC6D65112d3Ef8766f195460B70de2",
+    "0x57c34A3EdD1a6fbACB77d80939c8B7528b182689"
+  ]
+}
