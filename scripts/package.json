@@ -1,0 +1,22 @@
+{
+  "name": "assize-scripts",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@zama-fhe/sdk": "3.10.0",
+    "viem": "2.58.15"
+  },
+  "scripts": {
+    "local": "node local.mjs",
+    "deploy": "node deploy.mjs",
+    "story": "node story.mjs",
+    "others": "node others.mjs",
+    "practice": "node practice.mjs",
+    "abi": "node abi.mjs",
+    "samples": "node samples.mjs"
+  }
+}
