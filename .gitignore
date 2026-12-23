@@ -1,0 +1,25 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.key
+
+# dependencies
+node_modules/
+
+# build output
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+web/.next/
+web/out/
+web/next-env.d.ts
+*.tsbuildinfo
+.vercel/
+
+# test output
+web/test-results*/
+web/playwright-report/
+scripts/.state/
+
+.DS_Store
