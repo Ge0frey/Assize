@@ -82,12 +82,20 @@ export function closeSdks() {
 }
 
 export async function seal(account, contractAddress, values) {
-  const { encryptedValues, inputProof } = await sdkFor(account).encrypt({
-    values,
-    contractAddress,
-    userAddress: account.address,
-  });
-  return { handles: encryptedValues, proof: inputProof };
+  for (let tries = 1; ; tries++) {
+    try {
+      const { encryptedValues, inputProof } = await sdkFor(account).encrypt({
+        values,
+        contractAddress,
+        userAddress: account.address,
+      });
+      return { handles: encryptedValues, proof: inputProof };
+    } catch (error) {
+      // Sealing sends no transaction, so a dropped connection is safe to try again.
+      if (!/fetch failed|timed? ?out|EAI_AGAIN|ECONNRESET/i.test(String(error)) || tries === 5) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 5_000));
+    }
+  }
 }
 
 export async function timed(label, work) {
