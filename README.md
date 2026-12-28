@@ -1,134 +1,150 @@
 # Assize
 
-Assize pays public agencies back when a supplier breaks its lowest-price promise, without showing anyone's price.
+**Assize pays public agencies back when a supplier breaks its lowest-price promise, without showing anyone's price.**
 
-Public contracts often promise an agency the supplier's lowest price, then rely on the supplier to report when someone else pays less. With Assize, customers pay through a contract on BNB Smart Chain, so every payment is also a price record. The contract holds back a share of each payment. When a period closes it finds the lowest price paid, still encrypted, refunds every customer that was promised it, and releases the rest to the supplier. The public sees locks, and one yes or no.
+Customers pay through a contract on BNB Smart Chain, so every payment is also a price record. The contract holds back a share of each one. When a period closes, it finds the lowest price while every price is still encrypted, refunds each customer that was promised it, and releases the rest to the supplier.
 
-**Built for** the BNB Chain Privacy Hackathon, Zama track · **Try it:** [assizeapp.vercel.app](https://assizeapp.vercel.app), live on BSC testnet
+**Live app:** [assizeapp.vercel.app](https://assizeapp.vercel.app), on BSC testnet · **Built for** the BNB Chain Privacy Hackathon, Zama track (Confidential Onchain Finance)
 
-| On BSC testnet | |
+[Use case](#the-problem) · [Confidentiality design](#who-can-open-what) · [Functionality](#what-works) · [User experience](#demo) · [Mainnet readiness](#path-to-mainnet)
+
+## The problem
+A supplier promises a city its lowest price. Later it sells the same tablet to someone else for $58 less. The city never finds out.
+
+The promise is real. A [Texas technology contract](https://static.carahsoft.com/concrete/files/1817/7245/7481/DIR-CPO-6151_Contract.pdf) (section 4.2) makes it, and relies on the supplier to report a lower price. Checking is rare: in a [US Postal Service audit](https://www.uspsoig.gov/sites/default/files/reports/2023-01/SM-AR-17-002.pdf), 26 of 30 purchasing officers surveyed didn't ask for price data.
+
+Checking means comparing what different customers paid, and none of them may see another's price. That is why the usual fixes fall short:
+- **Ask the supplier.** It gains by staying quiet.
+- **Pay on a public chain.** Everyone reads every price and order size.
+- **Hire an auditor.** Someone still sees every price, long after the money has moved.
+- **Have the supplier prove it in zero knowledge.** The supplier has to cooperate.
+
+So this only works encrypted. Assize compares prices it can't read, and pays out on the result.
+
+## Screenshots
+| What everyone sees | What the refunded agency sees |
 |---|---|
-| `Assize` contract | [0x79F77eB0…b5B6](https://testnet.bscscan.com/address/0x79F77eB00B0D45A8d1dB0A46eE68e072Aeb1b5B6), [source on Sourcify](https://repo.sourcify.dev/97/0x79F77eB00B0D45A8d1dB0A46eE68e072Aeb1b5B6) |
-| A finished period, no wallet needed | [Agreement 2](https://assizeapp.vercel.app/agreement?id=2&period=1): five locked payments, four secret refunds, one public "Yes". [Its closing transaction](https://testnet.bscscan.com/tx/0x471b2b93f7de5f44dd714e29a85758b20a8db1c7bb847158d6c07b3ac5018ed8) |
-| Try it with a wallet | [Get ready](https://assizeapp.vercel.app/ready), then join a practice agreement and get refunded. It needs a little [test BNB](https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/) |
+| ![Public page of a closed period: five customers marked "All locked", and "All refunds paid in full: Yes"](docs/images/what-everyone-sees.png) | ![City of Marlow's page for the same period: $2,320 back, because it paid $410 a tablet and the lowest price was $352](docs/images/what-the-refunded-agency-sees.png) |
+
+## How Zama is used
+| Zama feature | What Assize gets from it | Code |
+|---|---|---|
+| Encrypted inputs | Prices, promises and order sizes are sealed in the browser before they are sent | `web/src/lib/transaction.ts` |
+| Computing on encrypted values | `mul` charges the exact amount, `min` finds the lowest price, `select` works out each refund | `contracts/src/Assize.sol` |
+| Confidential token (cUSDCMock, ERC-7984) | Payments and refunds move amounts the contract worked out while encrypted | `_collectPayment`, `_pay` |
+| Private decryption | One signature opens everything that's yours | `web/src/lib/sealed.ts` |
+| Public decryption | One yes or no per period, and nothing else | `_settleNext` |
+| Delegated decryption | An inspector reads one agency's records until a date | `web/src/components/InviteInspector.tsx` |
+| Foundry plugin | Tests on encrypted values, with Zama's compute limits on | `contracts/test` |
+
+The refund, shortened from `_refund`. Every customer goes through the same steps, so a zero refund looks like a real one:
+
+```solidity
+euint32 over   = FHE.select(promised, FHE.sub(o.price, lowest), FHE.asEuint32(0));
+euint64 cents  = FHE.mul(FHE.asEuint64(over), FHE.asEuint64(o.units));
+euint64 owed   = FHE.mul(cents, TOKEN_UNITS_PER_CENT);
+ebool   inFull = FHE.le(owed, o.held);
+euint64 refund = FHE.select(inFull, owed, o.held); // at most its own held share
+```
+
+## Who can open what
+| Encrypted value | Supplier | That customer | Everyone else | Enforced in `Assize.sol` by |
+|---|---|---|---|---|
+| Price, promise, order, held share | Yes | Yes | No | `_shared`: `FHE.allow` for those two only |
+| Refund, and whether it was in full | Can work it out | Yes | No | `_refund`: `FHE.allow` for the customer only |
+| Lowest price of the period | Knows its own prices | Only through its own refund | No | `_record`: `FHE.allowThis`, so nobody can decrypt it |
+| Was every refund paid in full? | Yes or no | Yes or no | Yes or no | `_settleNext`: the only `makePubliclyDecryptable` |
+
+In an agreement that is open to join, anyone who joins can open the shared price.
+
+**What anyone can still see:** wallet addresses, which agreement each is in, who joined rather than was invited, when orders happen, and the percentage held back. A public "no" says that someone paid much less than someone else. With few customers, a refund can hint at whose price was lowest, and the app warns about it.
+
+## How it works
+```mermaid
+flowchart LR
+  A[Supplier seals<br/>each price] --> B[Customer seals units<br/>and pays]
+  B -- "20% held back" --> C[Anyone closes<br/>the period]
+  B -- "80% now" --> S[Supplier]
+  C --> D[Contract finds the lowest<br/>price, still encrypted]
+  D -- "the rest" --> S
+  D -- "the difference" --> R[Customers that were<br/>promised it]
+  D -- "all paid in full?" --> E[Everyone:<br/>yes or no]
+```
+- **The supplier** opens an agreement with public terms, then seals each customer's price and whether it was promised the lowest one.
+- **The customer** seals a number of units and pays in one transaction. Refunds arrive in its wallet without a claim.
+- **Anyone** can close a period after its shortest time. The held share is set per agreement, from 5% to 50%.
+
+There is no server and no database. Pages read the chain directly.
+
+## Demo
+**A finished period, no wallet needed:** [agreement 2](https://assizeapp.vercel.app/agreement?id=2&period=1), on BSC testnet. The suppliers, agencies and companies are samples, invented and run by us.
+- Four agencies paid $388 to $410 for a tablet. Quill Freight secretly paid $352.
+- City of Marlow got **$2,320** back: $58 for each of 40 tablets. The four agencies got $6,510 in all.
+- The public saw five locks and one "Yes".
+
+Each step on chain: [agreement opened](https://testnet.bscscan.com/tx/0x5f03e03b87760170e451214335a14184f9a2469901d125bd4b4e92304b6ec9cb) · [Marlow pays](https://testnet.bscscan.com/tx/0x42aeb22c4797fe2d126759bd927fe6ae65bb45bf84606b0d921adc881285f404) · [Quill Freight invited at the secret price](https://testnet.bscscan.com/tx/0x65629cb7cba664bed6266fa498b839a95d5559d685902ac160f6bf633cdfd46d) · [Quill Freight pays](https://testnet.bscscan.com/tx/0x89e122fce8e202df5ec49f829550de8d55756443e8cc5ba23c489c8a4a98d404) · [period closed, refunds sent](https://testnet.bscscan.com/tx/0x471b2b93f7de5f44dd714e29a85758b20a8db1c7bb847158d6c07b3ac5018ed8)
+
+**Get a refund yourself:**
+1. [Get ready](https://assizeapp.vercel.app/ready) with a browser wallet and about 0.005 [test BNB](https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/). The app gives you the test dollars.
+2. Join a practice agreement, unlock your $200 price with one signature, and order 10 units.
+3. Close the period on its public page. **$300** comes back, because another buyer paid $170. We prepared the practice agreements, with real orders in them.
 
 ## What works
 | Part | Status | Proof |
 |---|---|---|
-| Open an agreement, invite customers at sealed prices, or let them join at a shared one | Works | `test_F1_*`, `test_F2_*`, `test_F9_*` in `contracts/test/Assize.t.sol` |
-| Order a sealed number of units and pay in one transaction | Works | `test_F3_F4_paysExactlyAndHoldsBackTheShare`, `test_F4_*` |
-| Close a period, find the lowest price, refund customers | Works | `test_F5_theStoryPaysFourAgenciesBack` |
-| Tell a customer it is still owed when the held share isn't enough | Works | `test_F6_aCutDeeperThanTheHeldShareIsStillOwed` |
-| Public register: terms, locks, and "all refunds paid in full" | Works | `web/e2e/states.spec.ts`, first test |
-| Let an inspector read one agency's records until a date | Works | `test_F11_anInspectorReadsOneAgencyUntilADate`, `web/e2e/j4-inspector.spec.ts` |
-| Private test dollars in one transaction | Works | `contracts/test/Starter.t.sol` |
-| Orders and refunds with Zama's test dollar, cUSDCMock | Works on BSC testnet | The closing transaction above, `contracts/test/Fork.t.sol` |
+| Open, invite, join, order, close, refund | Works on BSC testnet | `contracts/test/Assize.t.sol`, `web/e2e/j1-refund.spec.ts`, `web/e2e/j3-supplier.spec.ts` |
+| One new wallet, from nothing to a refund | Works on BSC testnet | `web/e2e/j2-one-wallet.spec.ts` |
+| Public register, no wallet needed | Works on BSC testnet | `web/e2e/states.spec.ts` |
+| Inspector access until a date | Works on BSC testnet | `web/e2e/j4-inspector.spec.ts` |
+| Refund plus release always equals what was held | Holds in 256 random periods | `testFuzz_F3_F5_moneyAlwaysAddsUp` |
+| A price change just before an order | The order reverts | `test_F4_revertsIfThePriceChangedSinceTheCustomerLooked` |
+| A fake customer added to drain refunds | Gets at most its own held share | `test_F5_aFakeCustomerCannotTouchHeldMoney` |
+| Watching the chain for who was refunded | Same steps and compute for all | `test_F5_aZeroRefundLooksLikeARealOne` |
+| A cut deeper than the held share | Customer and public are told | `test_F6_aCutDeeperThanTheHeldShareIsStillOwed` |
 
-**Not real:** the suppliers, agencies and companies are invented and run by us, and the app marks each one "Sample". Test dollars have no value. The landing page's five payments are an example, and say so. Practice agreements are prepared by us with real orders in them.
-
-## Judging criteria
-| Criterion | What we built | Where to look |
-|---|---|---|
-| **Use case:** show what becomes possible when financial data stays confidential | A lowest-price promise that enforces itself, although nobody shows a price. A [Texas technology contract](https://static.carahsoft.com/concrete/files/1817/7245/7481/DIR-CPO-6151_Contract.pdf) (section 4.2) makes this promise and relies on the supplier to report. In a [US Postal Service audit](https://www.uspsoig.gov/sites/default/files/reports/2023-01/SM-AR-17-002.pdf), 26 of 30 purchasing officers surveyed didn't ask for price data | `closePeriod` and `_refund` in `contracts/src/Assize.sol` |
-| **Confidentiality design:** what stays encrypted and who can decrypt it | The table below. Customers with and without a refund run the same operations | `_shared` in `Assize.sol`, `test_F2_onlySupplierAndCustomerOpenThePrice`, `test_F5_aZeroRefundLooksLikeARealOne` |
-| **Functionality:** the full application on BNB Smart Chain testnet | Every step from opening to refund, in the browser | The [live site](https://assizeapp.vercel.app). `web/e2e/j1-refund.spec.ts` passes against it with real encryption |
-| **User experience:** make encrypted state straightforward to use | One signature opens everything that is yours. A refund arrives without being claimed. Locked values are drawn as stripes from their public reference | `web/src/lib/sealed.ts`, `web/e2e/j2-one-wallet.spec.ts` |
-| **Mainnet readiness:** clean, tested, documented code and a clear path to production | Randomized money tests, measured compute, and a list of what's missing | `testFuzz_F3_F5_moneyAlwaysAddsUp`, `Compute.t.sol`, [Path to mainnet](#path-to-mainnet) |
-
-## Who can open what
-| Value | Supplier | That customer | Its inspector | Everyone else |
-|---|---|---|---|---|
-| Price, promise, order | Yes | Yes | Yes | No |
-| Refund, and "in full" | Can work it out | Yes | Yes | No |
-| Lowest price of the period | Knows it | Only through its own refund | Only through that refund | No |
-| Every refund paid in full? | Yes or no | Yes or no | Yes or no | Yes or no |
-
-**What anyone can still see:** wallet addresses and which agreement each is in, who joined rather than was invited, when orders happen, and the held share. A public "no" also says that someone paid much less than someone else. With only a few customers, a refund can hint at whose price was lowest, and the app warns about it.
-
-## How it works
-1. The supplier opens an agreement with public terms: product, order sizes, held share, shortest period and end date. It seals a price for each customer, and whether that customer was promised the lowest one.
-2. A customer seals a number of units. The contract multiplies it by the sealed price and collects exactly that amount in encrypted test dollars. It passes 80% on and holds 20% (the share is set per agreement).
-3. If the wallet can't pay, no money moves and the order isn't counted as a sale. Only the customer and the supplier can tell.
-4. After the shortest period, anyone can close it. For each customer the contract computes `(price − lowest) × units`, capped at that customer's own held share, and sends it. It handles five customers per transaction, and anyone can send the next five.
-5. The customer signs once to read its refund. The public gets one decrypted answer: were all refunds paid in full?
-
-**Start here:** `contracts/src/Assize.sol` (all the rules), `contracts/test/Assize.t.sol` (what they guarantee), `web/src/lib/sealed.ts` (opening values), `web/src/lib/transaction.ts` (sealing and sending), `web/src/screens/Buy.tsx` (the customer's page).
-
-## Code layout
-| Folder | What's in it |
-|---|---|
-| `contracts/src` | `Assize.sol`, and `Starter.sol`, which hands out test dollars |
-| `contracts/test` | Contract tests, compute measurements and the BSC testnet fork test |
-| `web/src/screens` | One file per screen |
-| `web/src/lib` | Reading the chain, sealing, opening, sending, formatting |
-| `web/e2e` | Browser journeys with a test wallet |
-| `scripts` | Deploying, the local chain, and the sample agreements |
-
-Tags in test names and comments: F1 open, F2 invite, F3 hold back, F4 order and pay, F5 close and refund, F6 private result, F7 public register, F8 many agreements, F9 join, F10 test dollars, F11 inspector. J1 to J4 are the browser journeys, and SC1 to SC8 the screens.
-
-## Tech stack
-| Part | Technology | Where |
-|---|---|---|
-| Encrypted contracts | Zama FHEVM: `@fhevm/solidity` 0.14.9, Solidity 0.8.24 | `contracts/src/Assize.sol` |
-| Private test dollar | Zama's cUSDCMock on BSC testnet | `contracts/script/Deploy.s.sol` |
-| Contract tests | Foundry with `@fhevm/forge` 0.14.2 | `contracts/test` |
-| Sealing and opening in the browser | `@zama-fhe/sdk` and `@zama-fhe/react-sdk` 3.10 | `web/src/lib` |
-| Inspector access | Zama's decryption delegation | `web/src/components/InviteInspector.tsx` |
-| Web app | Next.js 16 static export, React 19, wagmi, viem | `web` |
-
-There is no server and no database: pages read the chain directly.
+**Contracts:** [Assize](https://testnet.bscscan.com/address/0x79F77eB00B0D45A8d1dB0A46eE68e072Aeb1b5B6) ([source match](https://repo.sourcify.dev/97/0x79F77eB00B0D45A8d1dB0A46eE68e072Aeb1b5B6)) · [Starter](https://testnet.bscscan.com/address/0x2a3cB77f36ec573fd5b0F0C9d434A1B30563Ad07), which gives out test dollars ([source match](https://repo.sourcify.dev/97/0x2a3cB77f36ec573fd5b0F0C9d434A1B30563Ad07))
 
 ## Run it locally
 ### Prerequisites
-Node 22 or newer and [Foundry](https://getfoundry.sh). Chrome is only needed for the browser tests. Tested on Linux with Node 23.11 and Foundry 1.8.1.
+Node 22 or newer and [Foundry](https://getfoundry.sh). Browser tests also need Chrome.
 
 ### Setup
 ```bash
-cd contracts && npm ci && cd ../scripts && npm ci && cd ../web && npm ci && cd ..
-cd scripts && npm run local        # terminal 1: a local chain with the contracts on it. Leave it running
+for d in contracts scripts web; do (cd $d && npm ci); done
+cd scripts && npm run local     # a local chain with the contracts. Leave it running
 ```
 ```bash
-cd scripts && CHAIN=local npm run practice -- 4 && CHAIN=local npm run story && CHAIN=local npm run others    # terminal 2: sample agreements
-cd ../web && npm run dev           # then open http://localhost:3010
+# in a second terminal: sample agreements (about two minutes), then http://localhost:3010
+cd scripts && export CHAIN=local
+npm run practice -- 4 && npm run story && npm run others
+cd ../web && npm run dev
 ```
-**On the local chain nothing is encrypted.** It uses Zama's development contracts, and every page says so. The rules, screens and transactions are the same as on testnet.
+The local chain encrypts nothing, and every page says so.
 
-To use it by hand, add the network `http://127.0.0.1:8545` (chain 31337) to a browser wallet. The browser tests bring their own wallet.
+### Tests
+`forge test` in `contracts` runs 31, and skips 3 that need another network. `npm run e2e` in `web` runs 19 browser tests against the app above.
 
-## Tests
-```bash
-cd contracts && forge test                          # rules, privacy and compute
-cd contracts && FORK=true forge test --match-contract Fork   # the same story against the real token on BSC testnet
-cd web && npm run e2e                               # browser journeys. Needs the local chain and the app running
-```
-`CHAIN=bsc-testnet E2E_URL=<site> npx playwright test j1` runs a journey on the live site. It needs the two keys below and spends test BNB.
+### Environment variables
+None to run it locally. To deploy, copy `.env.example`, which explains each one.
 
-The randomized test runs whole periods with random prices, units and held shares, and checks that refund plus release always equals what was held.
-
-## Environment variables
-None are needed to run it locally. To deploy or seed BSC testnet, copy `.env.example` to `.env`. It explains each one.
-
-| Variable | For | Where to get it |
-|---|---|---|
-| `DEPLOYER_KEY` | Deploying, and funding the sample wallets | Any new testnet key with [test BNB](https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/) |
-| `SAMPLE_WALLETS_SEED` | The sample organizations' wallets | Any new 12-word phrase |
-
-`scripts/deploy.mjs` deploys to BSC testnet and publishes the source on Sourcify. It refuses any other chain.
-
-## Demo
-1. The supplier invites Quill Freight at a secret $352. Four agencies have already paid $388 to $410.
-2. Quill Freight pays for 50 tablets.
-3. A phone with no wallet opens the public page: five locks and no price.
-4. Anyone closes the period. City of Marlow's open page changes by itself and shows $2,320 back.
-5. The public page says every refund was paid in full.
-
-**Reset:** `npm run story` in `scripts` opens a fresh agreement at step 1.
+**Where to start reading:** `contracts/src/Assize.sol` → `contracts/test/Assize.t.sol` → `web/src/lib/sealed.ts` → `web/src/screens/Buy.tsx`. Tags such as F4, J1 or SC2 are our feature, journey and screen numbers.
 
 ## Path to mainnet
-- **Compute fits.** An order uses 4.1M of Zama's 20M units per transaction, and closing with five refunds 11.8M. The longest chain is 2.8M of 5M (`forge test --match-contract Compute -vv`).
-- **An audit** of `Assize.sol`. None has been done.
-- **A private dollar on BNB Smart Chain mainnet.** Zama's list of mainnet tokens didn't include one when we checked in December 2026.
-- **A buyer that requires it.** Suppliers have little reason to volunteer, so the agency's contract has to ask for it.
+1. **Compute already fits.** An order uses 4.1M of Zama's 20M units per transaction, and closing with five refunds 11.8M (`contracts/test/Compute.t.sol`). Bigger periods continue in more transactions, which anyone can send.
+2. **An audit** of `Assize.sol`. None has been done.
+3. **A confidential dollar on BNB Smart Chain mainnet.** Zama's mainnet token list had none in December 2026.
+4. **A buyer that requires it.** Suppliers won't volunteer, so the agency's contract has to ask. We would start with state technology contracts like the Texas one.
 
-## Credits and licenses
-MIT, see `LICENSE`. Fonts: Chivo and Chivo Mono, SIL Open Font License. Built on Zama's FHEVM, OpenZeppelin-based test tokens by Zama, Next.js, wagmi and viem, under their own licenses.
+## Zama track criteria: where to look
+| Criterion | What Assize does | Where to look |
+|---|---|---|
+| Use case | Enforces a lowest-price promise that nobody can check today without seeing private prices | [The problem](#the-problem) |
+| Confidentiality design | Encrypts every price, order, payment and refund, and makes one yes or no public | [Who can open what](#who-can-open-what) |
+| Functionality | Runs from opening an agreement to the refund on BSC testnet | [What works](#what-works), [agreement 2](https://assizeapp.vercel.app/agreement?id=2&period=1) |
+| User experience | Opens everything with one signature, and sends refunds without a claim | [Demo](#demo), [How it works](#how-it-works) |
+| Mainnet readiness | Has 31 contract tests, 19 browser tests and measured compute, and names what's missing | [Tests](#tests), [Path to mainnet](#path-to-mainnet) |
+
+## Tech stack
+Solidity 0.8.24, `@fhevm/solidity` 0.14.9, Foundry with `@fhevm/forge` 0.14.2 · Zama SDK 3.10 · Next.js 16, React 19, TypeScript, wagmi, viem · Playwright · Vercel.
+
+MIT, see [LICENSE](LICENSE). Fonts: Chivo and Chivo Mono, SIL Open Font License.
