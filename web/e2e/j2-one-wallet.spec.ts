@@ -2,15 +2,16 @@ import { expect, test } from "@playwright/test";
 import { shot } from "./scripts";
 import { LOCAL, newAccount, profile } from "./wallet";
 
-/** One visitor, one new wallet: from nothing to a refund. */
+/** One visitor, one new wallet that has never seen this network: from nothing to a refund. */
 test("J2: a new wallet joins a practice agreement and is refunded", async ({ browser }) => {
   test.setTimeout(LOCAL ? 240_000 : 600_000);
-  const { page, wallet } = await profile(browser, await newAccount());
+  const { page, wallet } = await profile(browser, await newAccount(), { chainId: 1, network: "missing" });
 
   await test.step("gets ready", async () => {
     await page.goto("/");
     await page.getByRole("link", { name: "Try it with your wallet" }).first().click();
     await page.getByRole("button", { name: "Connect wallet" }).click();
+    await page.getByRole("button", { name: "Switch network" }).click();
     await page.getByRole("button", { name: "Get 100,000 test dollars" }).click();
     await expect(page.getByRole("heading", { name: "Let Assize collect payments" })).toBeVisible();
     await page.screenshot(shot("j2-1-ready"));

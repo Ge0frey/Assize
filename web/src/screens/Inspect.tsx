@@ -13,7 +13,7 @@ import { day, dollars, pluralUnit } from "@/lib/format";
 import { useNames } from "@/lib/labels";
 import { readyLink, useNow } from "@/lib/page";
 import { sampleName } from "@/lib/samples";
-import { answerOf, moneyOf, numberOf, useInspect, type Opened } from "@/lib/sealed";
+import { answerOf, moneyOf, numberOf, unsigned, useInspect, type Opened } from "@/lib/sealed";
 import { useWallet } from "@/lib/wallet";
 
 /** SC8: an inspector reads one agency's records, until the date that agency picked. */
@@ -195,8 +195,8 @@ function Records({ agency, inspector, name }: { agency: Address; inspector: Addr
               </button>
               {decrypt.isError && (
                 <p className="err">
-                  {/reject|denied/i.test(String(decrypt.error))
-                    ? "You didn’t sign, so the records stay locked."
+                  {/reject|denied|AccountRefused/i.test(String(decrypt.error))
+                    ? unsigned(decrypt.error, "the records")
                     : "Zama’s network didn’t open them. A new invitation can take a minute to arrive, so try again."}
                 </p>
               )}

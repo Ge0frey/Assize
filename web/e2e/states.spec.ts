@@ -57,6 +57,46 @@ test("a wallet on another network is asked to switch", async ({ browser }) => {
   await expect(page.getByRole("heading", { name: "You’re ready" })).toBeVisible();
 });
 
+test("a wallet that allows the network without the account is connected again", async ({ browser }) => {
+  const { page, wallet } = await profile(browser, await newAccount(), { chainId: 1, network: "missing" });
+  await page.goto("/ready?need=pay&next=/practice");
+  await page.getByRole("button", { name: "Connect wallet" }).click();
+  await page.getByRole("button", { name: "Switch network" }).click();
+  await page.getByRole("button", { name: "Get 100,000 test dollars" }).click();
+  await expect(page.getByRole("heading", { name: "Let Assize collect payments" })).toBeVisible();
+  const added = ["wallet_switchEthereumChain", "wallet_addEthereumChain"];
+  expect(wallet.requests).toEqual([...added, "wallet_requestPermissions", "eth_sendTransaction"]);
+});
+
+test("when connecting again is declined or doesn’t help, the page says what to do", async ({ browser }) => {
+  const { id, customers } = await market([{ cents: 2_000 }]);
+  const { page, wallet } = await profile(browser, customers[0]!);
+  await connect(page);
+  await page.goto(`/buy?id=${id}`);
+  const unlock = page.getByRole("button", { name: "Unlock with one signature" });
+  const order = page.getByRole("button", { name: "Order and pay $200" });
+  const help = "Your wallet won’t let Assize use this account. Disconnect this site inside your wallet, then connect again.";
+
+  wallet.network = "stuck";
+  await unlock.click();
+  await expect(page.getByText(help)).toBeVisible();
+  await page.screenshot(shot("account-refused"));
+  wallet.network = "no account";
+  await unlock.click();
+  await expect(order).toBeVisible();
+
+  wallet.network = "stuck";
+  await order.click();
+  await expect(page.getByText(`Nothing was sent. ${help}`)).toBeVisible();
+  wallet.decline = true;
+  await order.click();
+  await expect(page.getByText("Nothing was sent. You declined the request in your wallet.")).toBeVisible();
+  wallet.decline = false;
+  wallet.network = "no account";
+  await order.click();
+  await expect(page.getByRole("heading", { name: "Order paid" })).toBeVisible();
+});
+
 test("a wallet without test BNB is sent to the faucet", async ({ browser }) => {
   const { page } = await profile(browser, await newAccount(false));
   await connect(page);

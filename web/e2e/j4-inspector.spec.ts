@@ -33,7 +33,8 @@ test("J4: an inspector reads the agency that invited it, and nothing else", asyn
   });
 
   await test.step("the inspector opens that agency’s records", async () => {
-    const { page } = inspector;
+    const { page, wallet } = inspector;
+    wallet.network = "no account"; // its signature is refused until it connects again
     await page.goto("/agreements");
     await page.getByRole("link", { name: new RegExp(agency!.address.slice(0, 6)) }).click();
     await page.getByRole("button", { name: "Unlock with one signature" }).click();
@@ -42,6 +43,7 @@ test("J4: an inspector reads the agency that invited it, and nothing else", asyn
     await expect(page.locator(".record")).toHaveCount(1);
     await expect(page.locator("main")).not.toContainText("$388");
     await expect(page.locator("main button")).toHaveCount(0); // read only
+    expect(wallet.requests).toEqual(["wallet_requestPermissions", "eth_signTypedData_v4"]);
     await page.screenshot(shot("j4-2-inspector"));
   });
 

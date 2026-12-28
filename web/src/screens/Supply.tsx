@@ -16,7 +16,7 @@ import { dollars, lower, payment, pluralUnit, price as asPrice, readPrice, short
 import { saveLabel, useNames } from "@/lib/labels";
 import { usePageParams } from "@/lib/page";
 import { sampleName } from "@/lib/samples";
-import { answerOf, moneyOf, numberOf, useOpened, useUnlock } from "@/lib/sealed";
+import { answerOf, moneyOf, numberOf, unsigned, useOpened, useUnlock } from "@/lib/sealed";
 import { useTransaction } from "@/lib/transaction";
 import { NotFound } from "./AgreementPage";
 import { useWallet } from "@/lib/wallet";
@@ -155,7 +155,7 @@ function Mine({ a }: { a: Agreement }) {
                 </button>
                 <p className="muted" style={{ maxWidth: "36ch" }}>
                   {declined
-                    ? "You didn’t sign, so the amounts stay locked."
+                    ? unsigned(declined, "the amounts")
                     : failed
                       ? "Zama’s network isn’t responding."
                       : "Opens every price and order you’re the supplier of, until you close this tab."}

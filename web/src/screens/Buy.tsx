@@ -19,7 +19,7 @@ import { useNames } from "@/lib/labels";
 import { readyLink, useNow, usePageParams } from "@/lib/page";
 import { useReady } from "@/lib/ready";
 import { sampleName } from "@/lib/samples";
-import { answerOf, moneyOf, numberOf, useOpened, useUnlock } from "@/lib/sealed";
+import { answerOf, moneyOf, numberOf, unsigned, useOpened, useUnlock } from "@/lib/sealed";
 import { useTransaction } from "@/lib/transaction";
 import { NotFound } from "./AgreementPage";
 import { useWallet } from "@/lib/wallet";
@@ -270,7 +270,7 @@ function MyPage({ a, me, asked }: { a: Agreement; me: Customer; asked?: number }
           <button className="btn" type="button" onClick={unlock}>
             Unlock with one signature
           </button>
-          {declined && <p className="err">You didn’t sign, so your values stay locked.</p>}
+          {declined && <p className="err">{unsigned(declined, "your values")}</p>}
         </Message>
       );
     }

@@ -20,7 +20,7 @@ export function TransactionSteps({ tx, sealing }: { tx: Transaction; sealing: st
   const slow = useSlow(tx.step === "sealing" || tx.step === "waiting", 30_000);
   const steps = [
     sealing,
-    tx.busy ? "Busy, trying again" : "Confirm in your wallet",
+    tx.busy ? "Busy, trying again" : tx.reconnecting ? "Connect again in your wallet, then confirm" : "Confirm in your wallet",
     `Waiting for ${NETWORK_NAME}`,
     "Done",
   ];

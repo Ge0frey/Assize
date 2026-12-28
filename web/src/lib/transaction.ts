@@ -7,7 +7,7 @@ import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError, typ
 import { getPublicClient, simulateContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { wagmiConfig } from "./chain";
 import { ASSIZE, NETWORK_NAME } from "./config";
-import { useWallet } from "./wallet";
+import { AccountRefusedError, useWallet, withAccount } from "./wallet";
 
 export type Step = "idle" | "sealing" | "confirm" | "waiting" | "done" | "failed";
 export type Failure = { code: string; message: string };
@@ -41,6 +41,9 @@ function explain(error: unknown): Failure {
   if (base?.walk((e) => e instanceof UserRejectedRequestError) || /user rejected|denied/i.test(String(error))) {
     return { code: "declined", message: `${NOTHING_SENT} You declined the request in your wallet.` };
   }
+  if (error instanceof AccountRefusedError) {
+    return { code: "account", message: `${NOTHING_SENT} ${error.message}` };
+  }
   const reverted = base?.walk((e) => e instanceof ContractFunctionRevertedError);
   const name = reverted instanceof ContractFunctionRevertedError ? reverted.data?.errorName : undefined;
   if (name && MESSAGES[name]) return { code: name, message: MESSAGES[name] };
@@ -72,6 +75,7 @@ export function useTransaction() {
   const [hash, setHash] = useState<Hex>();
   const [failure, setFailure] = useState<Failure>();
   const [busy, setBusy] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const running = useRef(false);
 
   /** Resolves to the receipt, or to undefined if the transaction didn’t go through. */
@@ -105,7 +109,11 @@ export function useTransaction() {
       }
       setBusy(false);
       // Someone else's order in the same block can make this one cost a little more than it did a moment ago.
-      const sent = await writeContract(wagmiConfig, { ...(request as object), gas: (estimate * 13n) / 10n } as never);
+      const sent = await withAccount(
+        address,
+        () => writeContract(wagmiConfig, { ...(request as object), gas: (estimate * 13n) / 10n } as never),
+        () => setReconnecting(true),
+      );
       setHash(sent);
       setStep("waiting");
       const receipt = await waitForTransactionReceipt(wagmiConfig, { hash: sent, timeout: 120_000 });
@@ -125,6 +133,7 @@ export function useTransaction() {
       return undefined;
     } finally {
       setBusy(false);
+      setReconnecting(false);
       running.current = false;
     }
   }
@@ -134,6 +143,8 @@ export function useTransaction() {
     hash,
     failure,
     busy,
+    /** The wallet is being asked to connect this account once more, then to confirm. */
+    reconnecting,
     active: step === "sealing" || step === "confirm" || step === "waiting",
     run,
     reset: () => {

@@ -5,7 +5,7 @@ import type { ClearValue } from "@zama-fhe/sdk";
 import type { Address, Hex } from "viem";
 import { isSealed } from "./agreements";
 import { ASSIZE } from "./config";
-import { useWallet } from "./wallet";
+import { AccountRefusedError, useWallet, withAccount } from "./wallet";
 
 export type Opened = Readonly<Record<Hex, ClearValue>>;
 
@@ -32,23 +32,30 @@ const asInputs = (references: (Hex | undefined)[], contractAddress: Address) =>
  * Opening can fail for a moment: the network is busy, a new permission hasn't spread yet, or this computer's
  * clock runs a second ahead of the chain. Those are worth another try. A refusal isn't.
  */
-const FINAL = new Set(["SigningRejectedError", "NotEntitledError", "NoCiphertextError", "DelegationExpiredError"]);
+const FINAL = new Set(["SigningRejectedError", "UserRejectedRequestError", "AccountRefusedError", "NotEntitledError", "NoCiphertextError", "DelegationExpiredError"]);
 export const patience = {
   retry: (count: number, error: Error) => count < 6 && !FINAL.has(error.name),
   retryDelay: 2_500,
 };
 
+/** What to say when a signature didn't happen: the person declined it, or the wallet refused the account. */
+export const unsigned = (error: Error, what: string) =>
+  error instanceof AccountRefusedError ? error.message : `You didn’t sign, so ${what} stay locked.`;
+
 /** One signature opens everything this wallet may read in Assize, until the tab closes. */
 export function useUnlock() {
   const { address } = useWallet();
   const permit = useHasPermit({ contractAddresses: [ASSIZE] }, { enabled: !!address });
-  const grant = useGrantPermit();
+  const permission = useGrantPermit();
+  const grant = useMutation({
+    mutationFn: (wallet: Address) => withAccount(wallet, () => permission.mutateAsync([ASSIZE])),
+  });
   return {
     unlocked: permit.data === true,
     checking: !!address && permit.isPending,
     signing: grant.isPending,
     declined: grant.error,
-    unlock: () => grant.mutate([ASSIZE]),
+    unlock: () => address && grant.mutate(address),
   };
 }
 
@@ -71,10 +78,13 @@ export function useOpened(references: (Hex | undefined)[], unlocked: boolean) {
 /** Opens an agency's values with the permission it gave this inspector. Asks for one signature the first time. */
 export function useInspect(agency: Address) {
   const sdk = useZamaSDK();
+  const { address } = useWallet();
   return useMutation({
     ...patience,
-    mutationFn: async (references: (Hex | undefined)[]) =>
-      (await sdk.decryption.delegatedDecryptValues(asInputs(references, ASSIZE), agency)) as Opened,
+    mutationFn: async (references: (Hex | undefined)[]) => {
+      const open = () => sdk.decryption.delegatedDecryptValues(asInputs(references, ASSIZE), agency);
+      return (address ? await withAccount(address, open) : await open()) as Opened;
+    },
   });
 }
 

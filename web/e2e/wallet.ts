@@ -13,7 +13,18 @@ const RPC = LOCAL
   : (process.env.RPC_URL || "https://bsc-testnet-rpc.publicnode.com");
 const chain = LOCAL ? foundry : bscTestnet;
 
-export type Wallet = { address: Hex; connected: boolean; decline: boolean; requests: string[]; chainId: number };
+export type Wallet = {
+  address: Hex;
+  connected: boolean;
+  decline: boolean;
+  requests: string[];
+  chainId: number;
+  /**
+   * Like MetaMask 13.55 and later with a network it didn't have. "missing": the site has to add it. "no account": the
+   * site added it, and every request there is refused until the account is connected again. "stuck": that doesn't help.
+   */
+  network: "known" | "missing" | "no account" | "stuck";
+};
 
 export async function rpc(method: string, params: unknown[] = []) {
   const response = await fetch(RPC, {
@@ -56,7 +67,14 @@ type Tools = {
 };
 
 async function answer(account: LocalAccount, wallet: Wallet, method: string, params: unknown[]) {
-  const asks = ["eth_sendTransaction", "eth_signTypedData_v4", "personal_sign", "wallet_switchEthereumChain"];
+  const needsAccount = ["eth_sendTransaction", "eth_signTypedData_v4", "personal_sign"];
+  const refuses = wallet.network === "no account" || wallet.network === "stuck";
+  const asks = [...needsAccount, "wallet_switchEthereumChain", "wallet_addEthereumChain"];
+  if (refuses) asks.push("wallet_requestPermissions"); // connecting again, rather than for the first time
+  if (refuses && needsAccount.includes(method)) {
+    const message = "The requested account and/or method has not been authorized by the user.";
+    throw Object.assign(new Error(message), { code: 4100 }); // refused at once: no prompt opens
+  }
   if (asks.includes(method)) wallet.requests.push(method);
   if (asks.includes(method) && wallet.decline) {
     throw Object.assign(new Error("User rejected the request."), { code: 4001 });
@@ -70,8 +88,14 @@ async function answer(account: LocalAccount, wallet: Wallet, method: string, par
     case "eth_chainId":
       return `0x${wallet.chainId.toString(16)}`;
     case "wallet_requestPermissions":
+      if (wallet.network === "no account") wallet.network = "known";
       return [{ parentCapability: "eth_accounts" }];
+    case "wallet_addEthereumChain":
+      wallet.network = "no account";
+      wallet.chainId = Number((params[0] as { chainId: Hex }).chainId);
+      return null;
     case "wallet_switchEthereumChain":
+      if (wallet.network === "missing") throw Object.assign(new Error("Unrecognized chain ID."), { code: 4902 });
       wallet.chainId = Number((params[0] as { chainId: Hex }).chainId);
       return null;
     case "eth_signTypedData_v4":
@@ -91,7 +115,7 @@ async function answer(account: LocalAccount, wallet: Wallet, method: string, par
   }
 }
 
-type Options = { chainId?: number; phone?: boolean };
+type Options = { chainId?: number; phone?: boolean; network?: Wallet["network"] };
 
 /** Opens a separate browser profile holding this wallet, and nothing else. */
 export async function profile(browser: Browser, account: LocalAccount, options: Options = {}) {
@@ -102,6 +126,7 @@ export async function profile(browser: Browser, account: LocalAccount, options: 
     decline: false,
     requests: [],
     chainId: options.chainId ?? chain.id,
+    network: options.network ?? "known",
   };
   await install(context, account, wallet);
   const page = await context.newPage();
@@ -127,7 +152,7 @@ async function install(context: BrowserContext, account: LocalAccount, wallet: W
       async request({ method, params = [] }: { method: string; params?: unknown[] }) {
         const { result, error } = await ask(method, params);
         if (error) throw Object.assign(new Error(error.message), error);
-        if (method === "wallet_switchEthereumChain") {
+        if (method === "wallet_switchEthereumChain" || method === "wallet_addEthereumChain") {
           const next = (params[0] as { chainId: string }).chainId;
           listeners.get("chainChanged")?.forEach((listener) => listener(next));
         }
