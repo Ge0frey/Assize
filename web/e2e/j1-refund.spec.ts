@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { cast, openStory, shot } from "./scripts";
-import { connect, LOCAL, PHONE, profile } from "./wallet";
+import { connect, LOCAL, PHONE, profile, sendTestBnb } from "./wallet";
 
 /** The golden path: a secret lower price pays four agencies back. */
 test("J1: a secret lower price refunds the agencies, and nobody else sees a price", async ({ browser }) => {
   test.setTimeout(LOCAL ? 240_000 : 600_000);
   const { corrin, marlow, quill } = await cast();
   const id = await openStory();
+  if (!LOCAL) await sendTestBnb(quill!.wallet.address); // it closes the period, which needs more than the story gives it
 
   const agency = await profile(browser, marlow!.wallet);
   const supplier = await profile(browser, corrin!.wallet);

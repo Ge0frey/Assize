@@ -8,7 +8,7 @@ import { assizeAbi } from "@/lib/abi";
 import { ASSIZE } from "@/lib/config";
 import { readPrice } from "@/lib/format";
 import { readyLink } from "@/lib/page";
-import { useReady } from "@/lib/ready";
+import { BNB, useReady } from "@/lib/ready";
 import { useTransaction } from "@/lib/transaction";
 import { useWallet } from "@/lib/wallet";
 
@@ -80,7 +80,7 @@ export function OpenAgreement() {
       });
     }
     if (cents === undefined) return setError({ field: "price", text: "Enter a price in dollars, such as 410 or 4.10." });
-    if (!ready.canSend) {
+    if (!ready.canSend(BNB.small)) {
       sessionStorage.setItem(DRAFT, JSON.stringify(form));
       return router.push(readyLink("/open", "fees"));
     }

@@ -85,7 +85,7 @@ There is no server and no database. Pages read the chain directly.
 Each step on chain: [agreement opened](https://testnet.bscscan.com/tx/0x5f03e03b87760170e451214335a14184f9a2469901d125bd4b4e92304b6ec9cb) · [Marlow pays](https://testnet.bscscan.com/tx/0x42aeb22c4797fe2d126759bd927fe6ae65bb45bf84606b0d921adc881285f404) · [Quill Freight invited at the secret price](https://testnet.bscscan.com/tx/0x65629cb7cba664bed6266fa498b839a95d5559d685902ac160f6bf633cdfd46d) · [Quill Freight pays](https://testnet.bscscan.com/tx/0x89e122fce8e202df5ec49f829550de8d55756443e8cc5ba23c489c8a4a98d404) · [period closed, refunds sent](https://testnet.bscscan.com/tx/0x471b2b93f7de5f44dd714e29a85758b20a8db1c7bb847158d6c07b3ac5018ed8)
 
 **Get a refund yourself:**
-1. [Get ready](https://assizeapp.vercel.app/ready) with a browser wallet and about 0.005 [test BNB](https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/). The app gives you the test dollars.
+1. [Get ready](https://assizeapp.vercel.app/ready) with a browser wallet and at least 0.006 [test BNB](https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/). The app gives you the test dollars.
 2. Join a practice agreement, unlock your $200 price with one signature, and order 10 units.
 3. Close the period on its public page. **$300** comes back, because another buyer paid $170. We prepared the practice agreements, with real orders in them.
 

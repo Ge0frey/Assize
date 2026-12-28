@@ -15,7 +15,7 @@ import { ASSIZE, FEW_CUSTOMERS, NETWORK_NAME, REFUNDS_PER_TRANSACTION } from "@/
 import { clock, day, duration, inWords, lower, pluralUnit, shortAddress } from "@/lib/format";
 import { useNames } from "@/lib/labels";
 import { readyLink, useNow, usePageParams } from "@/lib/page";
-import { useReady } from "@/lib/ready";
+import { BNB, useReady } from "@/lib/ready";
 import { sampleName } from "@/lib/samples";
 import { usePublicAnswers } from "@/lib/sealed";
 import { useTransaction } from "@/lib/transaction";
@@ -215,7 +215,13 @@ function Action({ a, period, answer, onClose }: ActionProps) {
   const ended = now > 0 && a.terms.endsAt <= now;
 
   const start = async (what: "close" | "continue" | "join") => {
-    if (!ready.canSend) return router.push(readyLink(here, what === "join" ? "pay" : "fees"));
+    if (what === "join") {
+      if (!ready.canSend(a.practice ? BNB.practice : BNB.small)) {
+        return router.push(readyLink(here, a.practice ? "practice" : "pay"));
+      }
+    } else if (!ready.canSend(BNB.close(Math.min(period.orders - period.settled, REFUNDS_PER_TRANSACTION)))) {
+      return router.push(readyLink(here, "close"));
+    }
     setDoing(what);
     const id = BigInt(a.id);
     const done = await tx.run({

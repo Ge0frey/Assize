@@ -29,5 +29,6 @@ export function safePath(path: string | null): string | undefined {
   return path && /^\/[a-z]*(\?[\w=&]*)?$/.test(path) ? path : undefined;
 }
 
-export const readyLink = (next: string, need: "fees" | "pay" = "pay") =>
+/** "practice" asks for enough test BNB to go all the way to a refund, and "close" for enough to close a full period. */
+export const readyLink = (next: string, need: "fees" | "pay" | "close" | "practice" = "pay") =>
   `/ready?need=${need}&next=${encodeURIComponent(next)}`;

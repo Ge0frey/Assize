@@ -1,5 +1,5 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
-import { createWalletClient, http, parseEther, type Hex, type LocalAccount } from "viem";
+import { createWalletClient, http, parseEther, toHex, type Hex, type LocalAccount } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet, foundry } from "viem/chains";
 
@@ -37,20 +37,24 @@ export async function rpc(method: string, params: unknown[] = []) {
   return result;
 }
 
+/** On testnet, what the app asks a new visitor to have. The local chain's stand-in for encryption takes far more gas. */
+const START_BNB = parseEther(LOCAL ? "1" : "0.006");
+export const setLocalBnb = (to: Hex, bnb: bigint) => rpc("anvil_setBalance", [to, toHex(bnb)]);
+
 /** A new wallet nobody has used. It starts with some BNB, which the deployer pays for on testnet. */
 export async function newAccount(bnb = true): Promise<LocalAccount> {
   const account = privateKeyToAccount(generatePrivateKey());
   if (!bnb) return account;
-  if (LOCAL) await rpc("anvil_setBalance", [account.address, "0xde0b6b3a7640000"]);
+  if (LOCAL) await setLocalBnb(account.address, START_BNB);
   else await sendTestBnb(account.address);
   return account;
 }
 
-async function sendTestBnb(to: Hex) {
+export async function sendTestBnb(to: Hex) {
   const { deployer, publicClient, walletFor } = (await import("../../scripts/lib.mjs")) as unknown as Tools;
   for (let tries = 1; ; tries++) {
     try {
-      const hash = await walletFor(deployer()).sendTransaction({ to, value: parseEther("0.0025") });
+      const hash = await walletFor(deployer()).sendTransaction({ to, value: START_BNB });
       await publicClient.waitForTransactionReceipt({ hash });
       return;
     } catch (error) {

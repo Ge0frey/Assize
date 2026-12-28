@@ -8,32 +8,53 @@ import { Message, Screen } from "@/components/Screen";
 import { Failed, TransactionSteps } from "@/components/Transaction";
 import { starterAbi } from "@/lib/abi";
 import { chain } from "@/lib/chain";
-import { ASSIZE, FAUCET, FAUCET_BOT, NETWORK_NAME, OTHER_FAUCETS, PERMISSION_DAYS, STARTER, TOKEN } from "@/lib/config";
+import {
+  ASSIZE,
+  FAUCET,
+  FAUCET_BOT,
+  NETWORK_NAME,
+  OTHER_FAUCETS,
+  PERMISSION_DAYS,
+  REFUNDS_PER_TRANSACTION,
+  STARTER,
+  TOKEN,
+} from "@/lib/config";
 import { shortAddress } from "@/lib/format";
 import { safePath } from "@/lib/page";
-import { useReady } from "@/lib/ready";
+import { BNB, useReady } from "@/lib/ready";
 import { useTransaction } from "@/lib/transaction";
 
 type Check = "wallet" | "network" | "fees" | "dollars" | "permission";
+
+/** Four decimals, rounded down, so a wallet that is just short never reads as having enough. */
+const inBnb = (wei: bigint) => String(Number(wei / 10n ** 14n) / 10_000);
 
 /** SC3: five checks, one button at a time, then back to whatever was waiting. */
 export function Ready() {
   const params = useSearchParams();
   const next = safePath(params.get("next"));
-  const onlyFees = params.get("need") === "fees";
+  const need = params.get("need");
+  const onlyFees = need === "fees" || need === "close";
+  // Without somewhere to go back to, this page leads to a practice agreement.
+  const practice = need === "practice" || !next || next === "/practice";
   const ready = useReady();
   const tx = useTransaction();
   const [again, setAgain] = useState(false);
 
+  const forFees = need === "close" ? BNB.close(REFUNDS_PER_TRANSACTION) : BNB.small;
+  const toPay = (practice ? BNB.practice : BNB.order) + (ready.checks.dollars ? 0n : BNB.setup);
+  const enough = onlyFees ? forFees : toPay;
+  const passed: Record<Check, boolean> = { ...ready.checks, fees: ready.bnb >= enough };
+
   const checks: [Check, string, string][] = [
     ["wallet", "Connect your wallet", ready.address ? shortAddress(ready.address) : ""],
     ["network", "Switch to BSC testnet", NETWORK_NAME],
-    ["fees", "Get test BNB", `${Number(((ready.bnb ?? 0n) * 1000n) / 10n ** 18n) / 1000} test BNB`],
+    ["fees", "Get test BNB", `${inBnb(ready.bnb)} test BNB`],
     ["dollars", "Get test dollars", "You have some"],
     ["permission", "Let Assize collect payments", "Allowed"],
   ];
   const needed = onlyFees ? checks.slice(0, 3) : checks;
-  const at = needed.findIndex(([check]) => !ready.checks[check]);
+  const at = needed.findIndex(([check]) => !passed[check]);
   const now = needed[at]?.[0];
 
   return (
@@ -86,16 +107,22 @@ export function Ready() {
               <p className="say muted">
                 {again ? "Any time" : `Step ${at + 1} of ${needed.length}`}
               </p>
-              <Step check={again ? "dollars" : now!} tx={tx} onDone={() => setAgain(false)} />
+              <Step
+                check={again ? "dollars" : now!}
+                tx={tx}
+                onDone={() => setAgain(false)}
+                // Rounded up, as the amount it has is rounded down.
+                bnb={{ enough: inBnb(enough + 10n ** 14n - 1n), held: inBnb(ready.bnb) }}
+              />
             </div>
           )}
         </div>
         <ol className="steps">
           {needed.map(([check, name, done], i) => (
-            <li key={check} className={ready.checks[check] ? "done" : i === at ? "now" : ""}>
+            <li key={check} className={passed[check] ? "done" : i === at ? "now" : ""}>
               {name}
               <span>
-                {ready.checks[check] ? done : i === at ? (tx.active ? "Waiting for the network" : "Now") : "Waiting"}
+                {passed[check] ? done : i === at ? (tx.active ? "Waiting for the network" : "Now") : "Waiting"}
               </span>
             </li>
           ))}
@@ -105,9 +132,14 @@ export function Ready() {
   );
 }
 
-type StepProps = { check: Check; tx: ReturnType<typeof useTransaction>; onDone: () => void };
+type StepProps = {
+  check: Check;
+  tx: ReturnType<typeof useTransaction>;
+  onDone: () => void;
+  bnb: { enough: string; held: string };
+};
 
-function Step({ check, tx, onDone }: StepProps) {
+function Step({ check, tx, onDone, bnb }: StepProps) {
   const switching = useSwitchChain();
   if (check === "wallet") return <Connect />;
   if (check === "network") {
@@ -130,8 +162,9 @@ function Step({ check, tx, onDone }: StepProps) {
     return (
       <Message title="Get test BNB">
         <p className="say">
-          It pays the network’s fees and has no value. The official faucet only serves wallets that hold 0.002 real
-          BNB. If yours doesn’t, ask BNB Chain’s Telegram bot. This page notices when the test BNB arrives.
+          It pays the network’s fees and has no value. You need {bnb.enough}, and this wallet has {bnb.held}. The
+          official faucet only serves wallets that hold 0.002 real BNB. If yours doesn’t, ask BNB Chain’s Telegram bot.
+          This page notices when the test BNB arrives.
         </p>
         <div className="pair">
           <a className="btn" href={FAUCET} target="_blank" rel="noreferrer">

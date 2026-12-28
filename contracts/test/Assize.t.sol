@@ -597,7 +597,6 @@ contract AssizeTests is AssizeTest {
 
     /// @dev Random prices, sizes, promises, budgets and held shares, checked against the same rules in plain
     ///      arithmetic. Proves for every order: refund + released = held, and nothing is left or missing.
-    /// forge-config: default.fuzz.runs = 100
     function testFuzz_F3_F5_moneyAlwaysAddsUp(uint256 seed, uint8 count, uint8 percent) public {
         Assize.Terms memory t = terms(false);
         t.heldPercent = uint8(bound(percent, 5, 50));

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { parseEther } from "viem";
 import { market, shot } from "./scripts";
-import { connect, newAccount, PHONE, profile } from "./wallet";
+import { connect, LOCAL, newAccount, PHONE, profile, setLocalBnb } from "./wallet";
 
 const RPC = /127\.0\.0\.1:8545|publicnode\.com|bnbchain\.org:8545/;
 
@@ -98,10 +99,21 @@ test("when connecting again is declined or doesn’t help, the page says what to
 });
 
 test("a wallet without test BNB is sent to the faucet", async ({ browser }) => {
-  const { page } = await profile(browser, await newAccount(false));
+  const account = await newAccount(false);
+  const { page } = await profile(browser, account);
   await connect(page);
   await expect(page.getByRole("heading", { name: "Get test BNB" })).toBeVisible();
+  await expect(page.getByText("You need 0.0008, and this wallet has 0.")).toBeVisible();
   await page.screenshot(shot("ready-no-bnb"));
+  if (!LOCAL) return;
+
+  // Enough to join and order, but MetaMask would refuse to close the period at the end.
+  await setLocalBnb(account.address, parseEther("0.0059"));
+  await page.goto("/ready?need=pay&next=/practice");
+  await expect(page.getByText("You need 0.006, and this wallet has 0.0059.")).toBeVisible();
+  await page.screenshot(shot("ready-too-little-bnb"));
+  await setLocalBnb(account.address, parseEther("0.006"));
+  await expect(page.getByRole("button", { name: "Get 100,000 test dollars" })).toBeVisible();
 });
 
 test("declining a signature or a transaction changes nothing", async ({ browser }) => {
