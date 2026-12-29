@@ -4,7 +4,7 @@
 
 Customers pay through a contract on BNB Smart Chain, so every payment is also a price record. The contract holds back a share of each one. When a period closes, it finds the lowest price while every price is still encrypted, refunds each customer that was promised it, and releases the rest to the supplier.
 
-**Live app:** [assizeapp.vercel.app](https://assizeapp.vercel.app), on BSC testnet · **Built for** the BNB Chain Privacy Hackathon, Zama track (Confidential Onchain Finance)
+**Live app:** [assizeapp.vercel.app](https://assizeapp.vercel.app), on BSC testnet · **Demo video:** [3 minutes on YouTube](https://youtu.be/mRi6r8zWn5s) · **Built for** the BNB Chain Privacy Hackathon, Zama track (Confidential Onchain Finance)
 
 [Use case](#the-problem) · [Confidentiality design](#who-can-open-what) · [Functionality](#what-works) · [User experience](#demo) · [Mainnet readiness](#path-to-mainnet)
 
@@ -77,6 +77,8 @@ flowchart LR
 There is no server and no database. Pages read the chain directly.
 
 ## Demo
+**Watch it:** the [demo video](https://youtu.be/mRi6r8zWn5s) follows one refund from the supplier's promise to the money coming back, in three minutes. There is also a [short thread on X](https://x.com/historiah_hq/status/2137626787479749021).
+
 **A finished period, no wallet needed:** [agreement 2](https://assizeapp.vercel.app/agreement?id=2&period=1), on BSC testnet. The suppliers, agencies and companies are samples, invented and run by us.
 - Four agencies paid $388 to $410 for a tablet. Quill Freight secretly paid $352.
 - City of Marlow got **$2,320** back: $58 for each of 40 tablets. The four agencies got $6,510 in all.
@@ -141,7 +143,7 @@ None to run it locally. To deploy, copy `.env.example`, which explains each one.
 | Use case | Enforces a lowest-price promise that nobody can check today without seeing private prices | [The problem](#the-problem) |
 | Confidentiality design | Encrypts every price, order, payment and refund, and makes one yes or no public | [Who can open what](#who-can-open-what) |
 | Functionality | Runs from opening an agreement to the refund on BSC testnet | [What works](#what-works), [agreement 2](https://assizeapp.vercel.app/agreement?id=2&period=1) |
-| User experience | Opens everything with one signature, and sends refunds without a claim | [Demo](#demo), [How it works](#how-it-works) |
+| User experience | Opens everything with one signature, and sends refunds without a claim | [Demo video](https://youtu.be/mRi6r8zWn5s), [Demo](#demo), [How it works](#how-it-works) |
 | Mainnet readiness | Has 31 contract tests, 19 browser tests and measured compute, and names what's missing | [Tests](#tests), [Path to mainnet](#path-to-mainnet) |
 
 ## Tech stack
