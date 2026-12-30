@@ -1,5 +1,7 @@
 # Assize
 
+Assize turns lowest-price promises into enforceable commitments without exposing confidential pricing.
+
 **Assize pays public agencies back when a supplier breaks its lowest-price promise, without showing anyone's price.**
 
 Customers pay through a contract on BNB Smart Chain, so every payment is also a price record. The contract holds back a share of each one. When a period closes, it finds the lowest price while every price is still encrypted, refunds each customer that was promised it, and releases the rest to the supplier.
